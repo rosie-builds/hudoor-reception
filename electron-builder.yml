@@ -1,0 +1,47 @@
+appId: dev.mohamedganem.hudoor
+productName: Hudoor
+copyright: Copyright © 2026 Mohamed Ghanem
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+
+# Only the two languages the app actually ships: Arabic UI + English fallback.
+# Cuts ~40 MB of Chromium locale files from the installer.
+electronLanguages:
+  - ar
+  - en-US
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: Hudoor-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: حضور — إدارة الاستقبال
+  installerLanguages:
+    - ar_SA
+    - en_US
+  language: '1065'
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: Hudoor-Portable-${version}.${ext}

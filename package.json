@@ -1,0 +1,35 @@
+{
+  "name": "hudoor-reception",
+  "productName": "Hudoor",
+  "version": "1.0.0",
+  "description": "Hudoor — front-desk / reception management for visitors, appointments, rooms and staff shifts (Electron + SQLite, offline)",
+  "main": "electron/main.cjs",
+  "author": "Mohamed Ghanem",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "start": "npm run build && electron .",
+    "dev": "vite",
+    "test:db": "node scripts/test-db.cjs",
+    "shots": "npm run build && node scripts/shots.cjs",
+    "dist": "npm run build && electron-builder --win nsis portable",
+    "dist:dir": "npm run build && electron-builder --win --dir",
+    "rebuild": "electron-rebuild -f -w better-sqlite3"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "electron": "^38.2.0",
+    "electron-builder": "^26.0.12",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.9"
+  }
+}
