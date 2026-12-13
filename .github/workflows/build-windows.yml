@@ -19,7 +19,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:db
-      - run: npm run dist
+      # electron-builder defaults to publishing on a tag build, and without a
+      # token that step fails. The release is published by the step below.
+      - name: Package installer and portable exe
+        run: npm run build && npx electron-builder --win nsis portable --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: hudoor-windows
