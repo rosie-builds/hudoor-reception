@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../lib/api';
-import type { ShiftKind, ShiftWeek, Staff } from '../lib/types';
+import type { Handover, ShiftKind, ShiftLogEntry, ShiftWeek, Staff } from '../lib/types';
 import { Card, Empty, Field, Loading, Modal, useToast } from '../components/Ui';
 import { Icon } from '../components/Icon';
-import { SHIFT_HOURS, SHIFT_LABEL, dateKey, longDate, parseLocal } from '../lib/format';
+import {
+  SHIFT_HOURS, SHIFT_LABEL, dateKey, longDate, parseLocal, relativeDay, timeOf,
+} from '../lib/format';
 
 const CYCLE: ShiftKind[] = ['morning', 'evening', 'night', 'off'];
 
@@ -20,19 +22,43 @@ function shiftWeek(day: string, delta: number): string {
   return dateKey(d);
 }
 
+const LOG_ICON: Record<string, 'visitors' | 'door' | 'parcel' | 'handover' | 'note' | 'warning'> = {
+  visitor_in: 'visitors',
+  visitor_out: 'door',
+  parcel_in: 'parcel',
+  parcel_out: 'parcel',
+  handover: 'handover',
+  note: 'note',
+  incident: 'warning',
+  maintenance: 'warning',
+  other: 'note',
+};
+
 export default function StaffShifts() {
   const [start, setStart] = useState(weekStart());
   const [week, setWeek] = useState<ShiftWeek | null>(null);
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [now, setNow] = useState<{ day: string; kind: ShiftKind; window: [string, string]; onDuty: Staff[] } | null>(null);
+  const [handovers, setHandovers] = useState<Handover[]>([]);
+  const [log, setLog] = useState<ShiftLogEntry[]>([]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const { push } = useToast();
   const [form, setForm] = useState({ name: '', role: 'استقبال', department: 'الاستقبال', phone: '' });
+  const [handoverForm, setHandoverForm] = useState({ fromStaffId: '', toStaffId: '', body: '' });
 
   const load = useCallback(async () => {
     setWeek(await call<ShiftWeek>('shifts.week', { startDate: start }));
     setStaff(await call<Staff[]>('staff.list'));
+    const live = await call<{ day: string; kind: ShiftKind; window: [string, string]; onDuty: Staff[] }>('shifts.now');
+    setNow(live);
+    setHandovers(await call<Handover[]>('handovers.list', {}));
+    setLog((await call<{ entries: ShiftLogEntry[] }>('shiftlog')).entries);
+    setHandoverForm((f) => ({
+      ...f,
+      fromStaffId: f.fromStaffId || (live.onDuty[0] ? String(live.onDuty[0].id) : ''),
+    }));
   }, [start]);
 
   useEffect(() => {
@@ -66,9 +92,38 @@ export default function StaffShifts() {
     }
   };
 
+  const submitHandover = async () => {
+    setSaving(true);
+    try {
+      await call('handovers.create', {
+        fromStaffId: handoverForm.fromStaffId || null,
+        toStaffId: handoverForm.toStaffId || null,
+        body: handoverForm.body,
+      });
+      push('تم تسجيل تسليم الشيفت');
+      setHandoverForm({ ...handoverForm, body: '' });
+      await load();
+    } catch (err) {
+      push((err as Error).message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const ack = async (h: Handover) => {
+    try {
+      await call('handovers.ack', { id: h.id, staffId: staff.find((s) => s.on_shift_now)?.id || null });
+      push('تم تأكيد استلام الشيفت');
+      await load();
+    } catch (err) {
+      push((err as Error).message, 'error');
+    }
+  };
+
   const shiftMap = new Map((week?.shifts || []).map((s) => [`${s.staff_id}:${s.day}`, s.kind]));
   const onNow = staff.filter((s) => s.on_shift_now);
   const today = dateKey();
+  const pendingHandovers = handovers.filter((h) => !h.ack_at);
 
   return (
     <div className="stack">
@@ -81,9 +136,7 @@ export default function StaffShifts() {
               <button className="btn btn-sm" onClick={() => setStart(shiftWeek(start, -7))} aria-label="الأسبوع السابق">
                 <Icon name="arrowRight" size={15} />
               </button>
-              <button className="btn btn-sm" onClick={() => setStart(weekStart())}>
-                الأسبوع الحالي
-              </button>
+              <button className="btn btn-sm" onClick={() => setStart(weekStart())}>الأسبوع الحالي</button>
               <button className="btn btn-sm" onClick={() => setStart(shiftWeek(start, 7))} aria-label="الأسبوع التالي">
                 <Icon name="arrowLeft" size={15} />
               </button>
@@ -100,9 +153,9 @@ export default function StaffShifts() {
                 <thead>
                   <tr>
                     <th>الموظف</th>
-                    {week.days.map((d) => (
+                    {week.days.map((d, i) => (
                       <th key={d} className={d === today ? 'today' : ''}>
-                        {['السبت', 'الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'][week.days.indexOf(d)]}
+                        {['السبت', 'الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'][i]}
                         <div className="num" style={{ fontSize: 10, opacity: 0.75 }}>
                           {parseLocal(`${d}T00:00:00`).getDate()}
                         </div>
@@ -146,12 +199,15 @@ export default function StaffShifts() {
         </Card>
 
         <div className="stack">
-          <Card title="مناوبين الآن" sub={onNow.length ? `${onNow.length} موظف في الشيفت الحالي` : 'مفيش حد مسجل في الشيفت الحالي'}>
+          <Card
+            title="مناوبين على الاستقبال الآن"
+            sub={now ? `شيفت ${SHIFT_LABEL[now.kind]} · ${now.window[0]} — ${now.window[1] === '24:00' ? '12ص' : now.window[1]}` : ''}
+          >
             {onNow.length === 0 ? (
-              <Empty icon="shifts" title="مفيش مناوبين" hint="وزّع شيفتات الأسبوع من الجدول" />
+              <Empty icon="shifts" title="مفيش حد مسجل في الشيفت الحالي" hint="وزّع شيفتات الأسبوع من الجدول" />
             ) : (
               onNow.map((s) => (
-                <div className="staff-row" key={s.id}>
+                <div className="staff-row" key={s.id} data-testid={`on-duty-${s.id}`}>
                   <div className="avatar sage">{s.name.slice(0, 1)}</div>
                   <div className="who">
                     <strong>{s.name}</strong>
@@ -167,35 +223,119 @@ export default function StaffShifts() {
           </Card>
 
           <Card
-            title="فريق الاستقبال"
-            sub={`${staff.length} موظف`}
-            action={
-              <button className="btn btn-sm" onClick={() => { setError(''); setOpen(true); }} data-testid="staff-new">
-                <Icon name="plus" size={15} />
-                موظف
-              </button>
-            }
+            title="تسليم الشيفت"
+            sub="اكتب اللي الشيفت الجاي محتاج يعرفه — بيتسجل باسمك ووقته"
+            action={pendingHandovers.length > 0 ? <span className="pill rose num">{pendingHandovers.length} مستني تأكيد</span> : undefined}
           >
-            {staff.length === 0 ? (
-              <Empty icon="users" title="مفيش موظفين" />
-            ) : (
-              staff.map((s) => (
-                <div className="staff-row" key={s.id}>
-                  <div className={`avatar ${s.on_shift_now ? 'sage' : ''}`}>{s.name.slice(0, 1)}</div>
-                  <div className="who">
-                    <strong>{s.name}</strong>
-                    <span>{s.role} · {s.department || 'بدون إدارة'}</span>
+            <div className="form-grid" style={{ marginBottom: 12 }}>
+              <Field label="مسلّم من">
+                <select className="select" value={handoverForm.fromStaffId} onChange={(e) => setHandoverForm({ ...handoverForm, fromStaffId: e.target.value })}>
+                  <option value="">—</option>
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="مستلم لـ">
+                <select className="select" value={handoverForm.toStaffId} onChange={(e) => setHandoverForm({ ...handoverForm, toStaffId: e.target.value })} data-testid="handover-to">
+                  <option value="">—</option>
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <textarea
+              className="input"
+              placeholder="مثال: تكييف غرفة المقابلات بايظ، الصيانة جاية بعد الضهر. طردين لسه في الأمانة."
+              value={handoverForm.body}
+              onChange={(e) => setHandoverForm({ ...handoverForm, body: e.target.value })}
+              data-testid="handover-body"
+            />
+            <div style={{ marginTop: 10 }}>
+              <button
+                className="btn btn-primary"
+                onClick={() => void submitHandover()}
+                disabled={saving || !handoverForm.body.trim()}
+                data-testid="handover-submit"
+              >
+                <Icon name="handover" size={16} />
+                {saving ? 'بنحفظ…' : 'تسجيل التسليم'}
+              </button>
+            </div>
+
+            <div className="handover-list">
+              {handovers.slice(0, 5).map((h) => (
+                <div className={`handover-item ${h.ack_at ? 'acked' : ''}`} key={h.id}>
+                  <div className="hi-head">
+                    <span className="pill ink">{SHIFT_LABEL[h.shift_kind]}</span>
+                    <strong className="num">
+                      من {h.from_name || '—'} إلى {h.to_name || '—'}
+                    </strong>
+                    <span className="cell-sub num">{relativeDay(h.day)} · {timeOf(h.created_at)}</span>
+                    {h.ack_at ? (
+                      <span className="pill sage"><Icon name="check" size={12} /> اتأكد</span>
+                    ) : (
+                      <button className="btn btn-sm" onClick={() => void ack(h)} data-testid={`ack-${h.id}`}>استلمت</button>
+                    )}
                   </div>
-                  {s.today_shift ? (
-                    <span className={`pill ${s.today_shift === 'off' ? 'muted' : 'ink'}`}>{SHIFT_LABEL[s.today_shift]}</span>
-                  ) : (
-                    <span className="pill muted">بدون شيفت</span>
-                  )}
+                  <p>{h.body}</p>
+                </div>
+              ))}
+              {handovers.length === 0 && <div className="cell-sub">مفيش تسليمات مسجلة</div>}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <div className="dash-grid">
+        <Card title="سجل الشيفت" sub="كل اللي حصل على الاستقبال النهاردة — زوار، طرود، ملاحظات">
+          <div className="log-list">
+            {log.length === 0 ? (
+              <Empty icon="note" title="مفيش حركة النهاردة" />
+            ) : (
+              log.map((e, i) => (
+                <div className={`log-item ${e.kind}`} key={`${e.at}-${i}`}>
+                  <span className="log-icon">
+                    <Icon name={LOG_ICON[e.kind] || 'note'} size={15} />
+                  </span>
+                  <span className="log-time num">{timeOf(e.at)}</span>
+                  <span className="log-text">{e.text}</span>
                 </div>
               ))
             )}
-          </Card>
-        </div>
+          </div>
+        </Card>
+
+        <Card
+          title="فريق الاستقبال"
+          sub={`${staff.length} موظف`}
+          action={
+            <button className="btn btn-sm" onClick={() => { setError(''); setOpen(true); }} data-testid="staff-new">
+              <Icon name="plus" size={15} />
+              موظف
+            </button>
+          }
+        >
+          {staff.length === 0 ? (
+            <Empty icon="users" title="مفيش موظفين" />
+          ) : (
+            staff.map((s) => (
+              <div className="staff-row" key={s.id}>
+                <div className={`avatar ${s.on_shift_now ? 'sage' : ''}`}>{s.name.slice(0, 1)}</div>
+                <div className="who">
+                  <strong>{s.name}</strong>
+                  <span>{s.role} · {s.department || 'بدون إدارة'}</span>
+                </div>
+                {s.today_shift ? (
+                  <span className={`pill ${s.today_shift === 'off' ? 'muted' : 'ink'}`}>{SHIFT_LABEL[s.today_shift]}</span>
+                ) : (
+                  <span className="pill muted">بدون شيفت</span>
+                )}
+              </div>
+            ))
+          )}
+        </Card>
       </div>
 
       {open && (
@@ -208,9 +348,7 @@ export default function StaffShifts() {
                 <Icon name="check" size={16} />
                 {saving ? 'بنحفظ…' : 'حفظ'}
               </button>
-              <button className="btn" onClick={() => setOpen(false)}>
-                إلغاء
-              </button>
+              <button className="btn" onClick={() => setOpen(false)}>إلغاء</button>
             </>
           }
         >

@@ -6,14 +6,13 @@ import { Icon } from '../components/Icon';
 import { clockTime, dateKey, longDate } from '../lib/format';
 
 const STATUS_LABEL: Record<RoomStatus, string> = { available: 'متاحة', busy: 'مشغولة', maintenance: 'صيانة' };
-const STATUS_PILL: Record<RoomStatus, string> = { available: 'sage', busy: 'amber', maintenance: 'rose' };
 
 function pct(iso: string, dayStart: number, span: number): number {
   const t = new Date(iso).getTime() - dayStart;
   return Math.max(0, Math.min(100, (t / span) * 100));
 }
 
-export default function Rooms() {
+export default function Rooms({ onChanged }: { onChanged: () => void }) {
   const [day, setDay] = useState(dateKey());
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -24,13 +23,7 @@ export default function Rooms() {
   const { push } = useToast();
 
   const [form, setForm] = useState({
-    roomId: '',
-    title: '',
-    date: dateKey(),
-    startTime: '10:00',
-    endTime: '11:00',
-    hostStaffId: '',
-    note: '',
+    roomId: '', title: '', date: dateKey(), startTime: '10:00', endTime: '11:00', hostStaffId: '', note: '',
   });
 
   const load = useCallback(async () => {
@@ -51,6 +44,7 @@ export default function Rooms() {
       await call('rooms.setStatus', { id: room.id, status });
       push(`«${room.name}» — ${STATUS_LABEL[status]}`);
       await load();
+      onChanged();
     } catch (err) {
       push((err as Error).message, 'error');
     }
@@ -61,6 +55,7 @@ export default function Rooms() {
       await call('bookings.cancel', { id: b.id });
       push('تم إلغاء الحجز');
       await load();
+      onChanged();
     } catch (err) {
       push((err as Error).message, 'error');
     }
@@ -75,6 +70,7 @@ export default function Rooms() {
       setOpen(false);
       setForm({ ...form, title: '', note: '' });
       await load();
+      onChanged();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -123,9 +119,12 @@ export default function Rooms() {
       ) : (
         <div className="rooms-grid">
           {rooms.map((r) => {
-            const cls = r.status === 'maintenance' ? 'maint' : r.current_booking || r.status === 'busy' ? 'busy' : '';
+            const busy = !!r.current_booking || (r.occupancy ?? 0) > 0;
+            const cls = r.status === 'maintenance' ? 'maint' : busy ? 'busy' : '';
+            const occ = r.occupancy ?? 0;
+            const fill = Math.min(100, Math.round((occ / Math.max(1, r.capacity)) * 100));
             return (
-              <div className={`room-card ${cls}`} key={r.id}>
+              <div className={`room-card ${cls}`} key={r.id} data-testid={`room-card-${r.id}`}>
                 <div className="room-card-head">
                   <div className="avatar copper">
                     <Icon name="door" size={16} />
@@ -133,10 +132,9 @@ export default function Rooms() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3>{r.name}</h3>
                     <div className="room-meta num">
-                      {r.floor || '—'} · {r.capacity} فرد · {(r.bookings || []).filter((b) => b.status === 'booked').length} حجز النهاردة
+                      {r.floor || '—'} · سعة {r.capacity} فرد · {(r.bookings || []).filter((b) => b.status === 'booked').length} حجز النهاردة
                     </div>
                   </div>
-                  <span className={`pill ${STATUS_PILL[r.status]}`}>{STATUS_LABEL[r.status]}</span>
                   <select
                     className="select"
                     style={{ width: 108, padding: '5px 8px', fontSize: 12 }}
@@ -148,6 +146,18 @@ export default function Rooms() {
                     <option value="busy">مشغولة</option>
                     <option value="maintenance">صيانة</option>
                   </select>
+                </div>
+
+                <div className="occupancy">
+                  <div className="occ-head">
+                    <span>
+                      <Icon name="users" size={14} /> الإشغال دلوقتي
+                    </span>
+                    <strong className="num" data-testid={`room-occ-${r.id}`}><span dir="ltr">{occ}/{r.capacity}</span></strong>
+                  </div>
+                  <div className="occ-bar">
+                    <i style={{ width: `${fill}%` }} className={fill > 80 ? 'hot' : ''} />
+                  </div>
                 </div>
 
                 <div className="room-timeline">
@@ -191,7 +201,7 @@ export default function Rooms() {
       {open && (
         <Modal
           title="حجز قاعة"
-          sub="النظام بيرفض أي تعارض في نفس القاعة"
+          sub="النظام بيرفض أي تعارض في نفس القاعة — على مستوى قاعدة البيانات"
           onClose={() => setOpen(false)}
           footer={
             <>
@@ -199,20 +209,16 @@ export default function Rooms() {
                 <Icon name="check" size={16} />
                 {saving ? 'بنحفظ…' : 'تأكيد الحجز'}
               </button>
-              <button className="btn" onClick={() => setOpen(false)}>
-                إلغاء
-              </button>
+              <button className="btn" onClick={() => setOpen(false)}>إلغاء</button>
             </>
           }
         >
-          {error && <div className="form-error">{error}</div>}
+          {error && <div className="form-error" data-testid="booking-error">{error}</div>}
           <div className="form-grid">
             <Field label="القاعة">
-              <select className="select" value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
+              <select className="select" value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })} data-testid="booking-room">
                 {(rooms || []).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} — {r.floor}
-                  </option>
+                  <option key={r.id} value={r.id}>{r.name} — {r.floor}</option>
                 ))}
               </select>
             </Field>
@@ -226,17 +232,15 @@ export default function Rooms() {
               <select className="select" value={form.hostStaffId} onChange={(e) => setForm({ ...form, hostStaffId: e.target.value })}>
                 <option value="">بدون</option>
                 {staff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
+                  <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
             </Field>
             <Field label="من">
-              <input className="input num" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
+              <input className="input num" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} data-testid="booking-from" />
             </Field>
             <Field label="إلى">
-              <input className="input num" type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
+              <input className="input num" type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} data-testid="booking-to" />
             </Field>
             <Field label="ملاحظات" span>
               <textarea className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

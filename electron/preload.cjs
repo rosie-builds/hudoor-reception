@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('hudoor', {
   exportBackup: () => ipcRenderer.invoke('hudoor:export-backup'),
   importBackup: () => ipcRenderer.invoke('hudoor:import-backup'),
   openDataFolder: () => ipcRenderer.invoke('hudoor:open-data-folder'),
+  exportCsv: (payload) => ipcRenderer.invoke('hudoor:export-csv', payload),
   print: () => ipcRenderer.invoke('hudoor:print'),
   platform: process.platform,
 });

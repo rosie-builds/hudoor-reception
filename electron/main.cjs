@@ -52,13 +52,13 @@ function bootDatabase() {
 }
 
 function createWindow() {
-  const isShots = !!process.env.HUDOOR_SHOTS;
+  const isE2E = !!process.env.HUDOOR_E2E;
   mainWindow = new BrowserWindow({
-    width: isShots ? 1440 : 1360,
-    height: isShots ? 900 : 860,
+    width: isE2E ? 1440 : 1360,
+    height: isE2E ? 900 : 860,
     minWidth: 1120,
     minHeight: 720,
-    show: !isShots,
+    show: isE2E,
     backgroundColor: '#F5F2EC',
     title: 'حضور — إدارة الاستقبال',
     autoHideMenuBar: true,
@@ -79,8 +79,8 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  if (isShots) {
-    require('../scripts/shots-driver.cjs')(mainWindow, app);
+  if (isE2E) {
+    require('../scripts/e2e-driver.cjs')(mainWindow, app);
   }
 }
 
@@ -120,6 +120,19 @@ ipcMain.handle('hudoor:import-backup', async () => {
   } catch (err) {
     return { ok: false, error: err.userMessage || err.message };
   }
+});
+
+ipcMain.handle('hudoor:export-csv', async (_event, payload) => {
+  const filename = String(payload && payload.filename ? payload.filename : 'hudoor-report.csv').replace(/[^\w.\-]+/g, '-');
+  const content = String(payload && payload.content ? payload.content : '');
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    title: 'تصدير التقرير (CSV)',
+    defaultPath: path.join(app.getPath('documents'), filename),
+    filters: [{ name: 'CSV — يفتح على Excel', extensions: ['csv'] }],
+  });
+  if (canceled || !filePath) return { ok: true, data: { canceled: true } };
+  fs.writeFileSync(filePath, content, 'utf8');
+  return { ok: true, data: { canceled: false, path: filePath } };
 });
 
 ipcMain.handle('hudoor:open-data-folder', async () => {

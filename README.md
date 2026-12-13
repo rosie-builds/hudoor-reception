@@ -1,64 +1,147 @@
 # حضور — Hudoor
 
-برنامج سطح مكتب لإدارة الاستقبال: الزوار والشارات، المواعيد، حجز القاعات، الشيفتات، وتقرير يومي. يشتغل أوفلاين على قاعدة SQLite محلية، واجهة عربية RTL بالكامل.
+نظام إدارة استقبال كامل لسطح المكتب: تسجيل مسبق بكود و QR، شارات مطبوعة، لوحة «مين جوه المبنى الآن»، مواعيد بيوم وأسبوع مع سحب وإفلات، حجز قاعات مع منع تعارض على مستوى قاعدة البيانات، طرود وتوصيلات، تسليم شيفتات وسجل، وتقارير قابلة للتصدير CSV. يشتغل أوفلاين بالكامل على قاعدة SQLite محلية، واجهة عربية RTL.
 
-Desktop front-desk management for visitors, appointments, room bookings and staff shifts. Electron + React + SQLite (better-sqlite3), offline, Arabic RTL.
+A desktop front-desk system: pre-registration with QR passes, printed visitor badges, a live "who is in the building" board, day/week appointment calendars with drag-to-reschedule, room bookings that refuse conflicts at the schema level, parcel logging with signatures, shift handover notes, and CSV reports. Electron + React + SQLite (better-sqlite3), fully offline, Arabic RTL.
 
-## Screenshots
+## لقطات من البرنامج
 
-All screenshots are taken from the real running app (`npm run shots`), with the demo day pinned to 2:10 PM.
+كل الصور دي متاخدة من البرنامج وهو شغال فعليًا (Electron على لينكس)، والساعة مثبّتة على 2:10 م عشان اليوم يبان كامل.
 
 | | |
 |---|---|
-| ![Dashboard](screenshots/01-dashboard.png) | ![Visitors](screenshots/02-visitors.png) |
-| لوحة اليوم | الزوار والشارات |
-| ![Appointments](screenshots/03-appointments.png) | ![Rooms](screenshots/04-rooms.png) |
-| المواعيد | القاعات والحجوزات |
-| ![Shifts](screenshots/05-shifts.png) | ![Report](screenshots/06-report.png) |
-| الشيفتات | تقرير اليوم |
-| ![Settings](screenshots/07-settings.png) | ![Check-in](screenshots/08-checkin-dialog.png) |
-| الإعدادات والنسخ الاحتياطي | تسجيل زائر |
-| ![Booking](screenshots/09-booking-dialog.png) | |
-| حجز قاعة (النظام بيرفض التعارض) | |
+| ![لوحة اليوم](docs/screenshots/01-dashboard.png) | ![شاشة الداخلين](docs/screenshots/02-board.png) |
+| **لوحة اليوم** — زوار اليوم، الداخلين، المتوقع وصولهم، الطرود، والوصول المتأخر | **شاشة الداخلين** — تتعرض على شاشة في الاستقبال: مين جوه وفي أنهي قاعة |
+| ![الزوار](docs/screenshots/03-visitors.png) | ![بطاقة التسجيل المسبق](docs/screenshots/04-prereg-card.png) |
+| **الزوار والشارات** — تسجيل وصول بكود، قايمة الداخلين، والتسجيل المسبق | **بطاقة الدخول المسبق** — كود و QR بيتبعتوا للزائر قبل الزيارة |
+| ![الشارة](docs/screenshots/05-visitor-badge.png) | ![المواعيد — يوم](docs/screenshots/06-appointments-day.png) |
+| **شارة الزائر** — تتطبع من البرنامج بالاسم والمضيف والقاعة و QR | **المواعيد — يوم** — كل مضيف في صف، والسحب بينقل الميعاد |
+| ![المواعيد — أسبوع](docs/screenshots/07-appointments-week.png) | ![القاعات](docs/screenshots/08-rooms.png) |
+| **المواعيد — أسبوع** — نفس الشكل لكل قاعة كمان | **القاعات** — السعة، الإشغال الحالي، والخط الزمني للحجوزات |
+| ![الطرود](docs/screenshots/09-parcels.png) | ![الشيفتات](docs/screenshots/10-staff-handover.png) |
+| **الطرود** — استلام وتسليم ومين استلم | **الشيفتات** — المناوبين الآن، تسليم الشيفت، وسجل اليوم |
+| ![التقارير](docs/screenshots/11-report.png) | ![الإعدادات](docs/screenshots/12-settings.png) |
+| **التقارير** — يوم/أسبوع/شهر، نسبة عدم الحضور، وتصدير CSV | **الإعدادات** — بيانات الجهة، الشارة، والنسخ الاحتياطي |
 
-## Features
+### حالات من الاختبار الفعلي (click-through)
 
-- **Visitors**: check-in / check-out, automatic badge number (smallest free one), host and room, search, 30-day log.
-- **Appointments**: daily list, one-click arrival check-in (creates the visitor and marks the appointment), no-show / cancel, room auto-booked.
-- **Rooms**: per-room day timeline, status (available / busy / maintenance), double-booking and maintenance guard.
-- **Staff and shifts**: weekly grid (Saturday start), click a cell to cycle morning / evening / night / off, who is on shift now.
-- **Dashboard**: live counts, people inside, next appointments, hourly traffic, alerts (late appointments, visitors inside 4+ hours, rooms in maintenance).
-- **Daily report**: visitors, average visit length, appointment outcomes, room utilization, top hosts. Print button.
-- **Backup**: export / import one JSON file (a foreign or broken file is rejected and data stays untouched). Demo data loader.
+| | |
+|---|---|
+| ![تسجيل زائر](docs/screenshots/13-checkin-badge.png) | ![بعد الخروج](docs/screenshots/15-visitors-checked-out.png) |
+| تسجيل زائر جديد → شارة مطبوعة برقم جديد | تسجيل الخروج شاله من قايمة الداخلين |
+| ![وصول بالكود](docs/screenshots/16-code-checkin.png) | ![رفض التعارض](docs/screenshots/17-double-book-refused.png) |
+| الزائر المسبق دخل بكوده (`hr-7k2m` صغير وحروف كبيرة) | حجز قاعة متعارض → مرفوض من قاعدة البيانات |
+| ![نقل ميعاد](docs/screenshots/19-appointment-dragged.png) | ![نقل مرفوض](docs/screenshots/20-reschedule-refused.png) |
+| سحب الميعاد نقله من 3:05 م لـ 7:30 م | نقل ميعاد على وقت مشغول للمضيف → مرفوض |
+| ![طرد اتسجل](docs/screenshots/21-parcel-logged.png) | ![طرد اتسلّم](docs/screenshots/22-parcel-collected.png) |
+| تسجيل طرد بكود مرجعي وإشعار للموظف | تسليم الطرد باسم اللي استلم |
+| ![لوحة بعد الحركة](docs/screenshots/23-dashboard-after.png) | ![تقرير بعد الحركة](docs/screenshots/24-report-after.png) |
+| اللوحة بعد الحركة: 9 زوار، 4 جوه، 3 طرود | التقرير اتغير مع الحركة (ونسبة غياب ظهرت بعد «لم يحضر») |
 
-## Run
+## المميزات
+
+**الزوار والشارات**
+- تسجيل مسبق: بيتولّد كود (`HR-XXXX`) و QR، وبطاقة قابلة للطباعة ورسالة جاهزة تتبعت للزائر.
+- تسجيل وصول بالكود (بيتقبل حروف صغيرة/كبيرة)، أو تسجيل زائر مباشر من غير ميعاد.
+- شارة زائر مطبوعة: رقم الشارة، الاسم، الجهة، المضيف، القاعة، وقت الدخول، و QR للخروج.
+- إشعار المضيف: بيتسجل إشعار في جرس البرنامج، ومعاه رسالة جاهزة (نسخ بضغطة) تتبعتله على واتساب/إيميل.
+- تسجيل خروج، وقايمة «داخل المبنى» بترتيب وقت الدخول والمدة.
+- أرقام الشارات بتكمل زي دفتر شارات، وممنوع يتفتح نفس الرقم لزائرين في نفس الوقت (قيد على مستوى القاعدة).
+
+**المواعيد**
+- ثلاث شاشات: قائمة، يوم، وأسبوع.
+- اليوم والأسبوع بيتعرضوا **حسب المضيف** أو **حسب القاعة**.
+- السحب والإفلات بينقل الميعاد (نفس المدة)، ونافذة نقل بديلة بالتاريخ والوقت.
+- منع التعارض مكتوب في قاعدة البيانات نفسها (trigger)، مش في الواجهة بس: نفس المضيف أو نفس القاعة مش بيتقبلوا ميعادين متداخلين.
+- علامة «لم يحضر» و«إلغاء» — وإلغاء الميعاد بيرجّع القاعة فورًا.
+
+**القاعات**
+- سعة كل قاعة، الإشغال الحالي (كام زائر جوه القاعة دلوقتي من السعة الكلية)، والخط الزمني للحجوزات.
+- منع التعارض للحجوزات على مستوى القاعدة، ومنع حجز قاعة تحت الصيانة.
+- حجوزات مستقلة عن المواعيد (ورش، اجتماعات داخلية) بتظهر في تقويم القاعة كمان.
+
+**الطرود والتوصيلات**
+- تسجيل طرد بكود مرجعي (`P-1044`) وشركة الشحن والموظف المستلم، وإشعار للموظف.
+- تسليم باسم اللي استلم ورقمه ووقته، ومنع التسليم مرتين.
+
+**الشيفتات والاستقبال**
+- جدول أسبوعي (السبت أول الأسبوع) بتغيير الشيفت بضغطة، ومين على الاستقبال دلوقتي.
+- تسليم شيفت: من مين لمين، النص، وتأكيد الاستلام.
+- سجل الشيفت: كل حركة اليوم (دخول/خروج زوار، طرود، ملاحظات، تسليمات) في خط زمني واحد.
+
+**لوحة اليوم وشاشة الداخلين**
+- لوحة اليوم: زوار اليوم، الداخلين، متوقع وصولهم، مواعيد اليوم، الوصول المتأخر، الطرود المستنية، والمواعيد الجاية.
+- شاشة الداخلين: شاشة كاملة تتعلّق على تليفزيون في الاستقبال، بتتحدث كل ٣٠ ثانية.
+
+**التقارير**
+- فترة مخصصة: يوم، ٧ أيام، ٣٠ يوم، أو من/إلى.
+- عدد الزوار يوم بيوم وبالساعة، متوسط مدة الزيارة، نسبة عدم الحضور، استغلال القاعات، أكتر المضيفين، والأغراض.
+- تصدير CSV (UTF-8 مع BOM عشان يفتح عربي صح على Excel) وطباعة.
+
+**النسخ الاحتياطي**
+- تصدير/استيراد ملف JSON واحد فيه كل الجداول، مع رفض أي ملف مش بتاع حضور من غير ما يلمس البيانات.
+
+## إزاي اتأكدنا إنه شغال
+
+مش بالكود — بضغط حقيقي على البرنامج وهو شغال. `npm run e2e` بيفتح نافذة Electron حقيقية على شاشة افتراضية، بيعمل الخطوات دي بالماوس والكيبورد والـ drag & drop، وبيتأكد من اللي على الشاشة ومن قاعدة البيانات، وبيحفظ الصور في `docs/screenshots/`:
+
+1. تسجيل زائر جديد → الشارة بتفتح باسمه، الشارة بتاخد رقم جديد، الإشعار بيتسجل، والزائر بيظهر في «داخل المبنى».
+2. تسجيل خروجه → بيختفي من القايمة ووقت الخروج بيتسجل.
+3. زائر مسبق بيدخل بكوده `hr-7k2m` → بيتسجل، والكود بقى «مستخدم».
+4. محاولة حجز قاعة في وقت محجوز → رسالة رفض، ومفيش حجز اتسجل.
+5. حجز في وقت فاضي → بينجح.
+6. سحب ميعاد لـ 7:30 م → اتنقل على الشاشة وفي القاعدة.
+7. محاولة نقل ميعاد على وقت مشغول للمضيف → مرفوض والميعاد فضل مكانه.
+8. تسجيل طرد → كود مرجعي، وبعدين تسليم باسم اللي استلم، والطرد خرج من الأمانة.
+9. علامة «لم يحضر» → ظهرت في القايمة وفي القاعدة.
+10. لوحة اليوم → الأرقام مطابقة للواقع (داخلين، طرود، زوار اليوم، وقسم الوصول المتأخر).
+11. التقرير → عدد الزوار اتغير مع اللي عملناه، ونسبة عدم الحضور بقت 33% بعد العلامة.
+12. شاشة الداخلين → مطابقة للقاعدة وكارت لكل زائر.
+
+النتيجة الكاملة (35 فحص) في [`docs/e2e-report.txt`](docs/e2e-report.txt) — آخر تشغيل: 35/35 ناجح.
+طبقة البيانات لوحدها: `npm run test:db` → 89/89 فحص (منها إن القاعدة نفسها بترفض التعارض حتى لو الإدخال خام).
+
+**اللي متأكدش منه هنا**
+- مثبّت الويندوز نفسه (مفيش ويندوز هنا) — الـ workflow بيبنيه على `windows-latest`.
+- زر «تصدير CSV» بيفتح نافذة حفظ من النظام، فمااتضغطش في الاختبار؛ اللي اتأكدنا منه إن الملف نفسه بيتولّد صح (رأس + صفوف + إجمالي + BOM).
+- الطباعة الفعلية على طابعة/PDF: اتصممت ورقة الشارة و`body.printing` بيخفي باقي البرنامج، بس مفيش طابعة في بيئة الاختبار.
+
+## التشغيل
 
 ```bash
 npm install
-npm start                 # builds the UI and opens the app
-HUDOOR_SEED=1 npm start   # same, pre-filled with a demo day
-npm run test:db           # headless check of the whole data layer (41 checks)
-npm run shots             # regenerates screenshots/ on a virtual display
-npm run dist              # Windows NSIS installer + portable exe (run on Windows)
+npm start                 # يبني الواجهة ويفتح البرنامج
+HUDOOR_SEED=1 npm start   # نفس الحاجة + يوم تجريبي كامل
+npm run test:db           # فحص طبقة البيانات كاملة (89 فحص)
+npm run e2e               # الاختبار بالضغط على البرنامج + تحديث الصور
+npm run dist              # مثبّت Windows (NSIS + portable) — يتشغل على ويندوز
 ```
 
-If `better-sqlite3` complains about the Node ABI after switching between `npm run test:db` and the app, run `npm run rebuild`.
+لو `better-sqlite3` اشتكى من Node ABI بعد ما تنقل بين `npm run test:db` والبرنامج، شغّل `npm run rebuild`.
 
-## Build the Windows installer
+## بناء نسخة الويندوز
 
-`.github/workflows/build-windows.yml` builds on `windows-latest` for a `v*` tag (or manually) and attaches the installer and portable exe to the release.
+`.github/workflows/build-windows.yml` بيبني على `windows-latest` عند أي tag من نوع `v*` (أو يدويًا)، وبيشغّل `npm run test:db` قبل البناء، وبيحمّل المثبّت والنسخة المحمولة على الـ release.
 
-## Layout
+## الشكل العام
 
 ```
-electron/   main process, preload, db.cjs (schema + demo), rpc.cjs (all queries)
-src/        React UI (screens/, components/, lib/)
-scripts/    test-db.cjs, shots.cjs, shots-driver.cjs
+electron/   main process، preload، db.cjs (المخطط + الديمو)،
+            rpc.cjs (التجميع)، rpc-visitors / rpc-schedule / rpc-ops، rpc-util
+src/        واجهة React (screens/، components/، lib/)
+scripts/    test-db.cjs (فحص البيانات)، e2e.cjs + e2e-driver + e2e-flow + e2e-showcase
+docs/       الصور وسجل الاختبار
 ```
 
-Fonts: El Messiri (display) and Readex Pro (interface), bundled locally. Only `ar` and `en-US` Chromium locales are packaged.
+الخطوط: El Messiri للعناوين وReadex Pro للواجهة، متضمّنة محليًا. البرنامج بيحزم لغتين بس (`ar`, `en-US`) عشان حجم المثبّت.
 
-## Verified and not verified
+## قاعدة البيانات
 
-- Verified here: data layer (41 checks, 5000-row log: list 1 ms, dashboard 2 ms, report 2 ms), TypeScript clean, UI build, app running in Electron 38 on Linux with real screenshots.
-- Not verified here: the Windows installer itself (no Windows machine), so installer size is unknown until the Actions run.
+جداول: `staff`, `rooms`, `bookings`, `appointments`, `visitors`, `pre_registrations`, `parcels`, `handovers`, `shift_notes`, `shifts`, `notifications`, `settings`.
+
+القواعد اللي مش ممكن تتكسر (triggers + unique index):
+- قاعتين متداخلتين في نفس الوقت → `ROOM_CONFLICT`.
+- نفس المضيف في ميعادين متداخلين → `HOST_CONFLICT`.
+- نفس رقم الشارة مفتوح لزائرين في نفس الوقت → `UNIQUE`.
+
+الترقية من نسخة 1 بتحصل تلقائيًا عند فتح قاعدة قديمة (`user_version` 1 → 2، وإضافة الأعمدة الجديدة).

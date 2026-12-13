@@ -2,7 +2,8 @@ type IconName =
   | 'dashboard' | 'visitors' | 'calendar' | 'rooms' | 'shifts' | 'report' | 'settings'
   | 'plus' | 'search' | 'check' | 'close' | 'print' | 'download' | 'upload' | 'folder'
   | 'clock' | 'phone' | 'arrowLeft' | 'arrowRight' | 'bell' | 'badge' | 'door' | 'users'
-  | 'chevronDown' | 'trash' | 'sparkle';
+  | 'chevronDown' | 'trash' | 'sparkle'
+  | 'parcel' | 'qr' | 'handover' | 'note' | 'copy' | 'userCheck' | 'warning' | 'refresh' | 'grip';
 
 const PATHS: Record<IconName, string> = {
   dashboard: 'M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6V11h-6v9Zm0-13v9h6V4h-6Z',
@@ -31,6 +32,15 @@ const PATHS: Record<IconName, string> = {
   chevronDown: 'M6 9l6 6 6-6',
   trash: 'M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13',
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z',
+  parcel: 'M3 8l9-4 9 4v8l-9 4-9-4V8Zm0 0 9 4 9-4M12 12v8',
+  qr: 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h3v3m3 0h.01M14 20h3m0-3h3v3',
+  handover: 'M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3',
+  note: 'M7 4h7l4 4v12H7V4Zm7 0v4h4M10 12h7M10 16h5',
+  copy: 'M9 9h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1Zm-3 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1',
+  userCheck: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1m4-9 2 2 3-3',
+  warning: 'M12 4l9 16H3L12 4Zm0 6v4m0 3h.01',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
+  grip: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01',
 };
 
 export function Icon({ name, size = 22, className = '' }: { name: IconName; size?: number; className?: string }) {

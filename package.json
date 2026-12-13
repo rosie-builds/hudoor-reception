@@ -1,8 +1,8 @@
 {
   "name": "hudoor-reception",
   "productName": "Hudoor",
-  "version": "1.0.0",
-  "description": "Hudoor — front-desk / reception management for visitors, appointments, rooms and staff shifts (Electron + SQLite, offline)",
+  "version": "2.0.0",
+  "description": "Hudoor — professional front-desk / reception management: pre-registration and QR codes, visitor badges, appointments, room bookings, parcels, shift handover and reports (Electron + SQLite, offline)",
   "main": "electron/main.cjs",
   "author": "Mohamed Ghanem",
   "license": "UNLICENSED",
@@ -11,17 +11,20 @@
     "build": "vite build",
     "start": "npm run build && electron .",
     "dev": "vite",
-    "test:db": "node scripts/test-db.cjs",
-    "shots": "npm run build && node scripts/shots.cjs",
+    "shots": "npm run e2e",
     "dist": "npm run build && electron-builder --win nsis portable",
     "dist:dir": "npm run build && electron-builder --win --dir",
-    "rebuild": "electron-rebuild -f -w better-sqlite3"
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "e2e": "npm run build && node scripts/e2e.cjs",
+    "test:db": "node scripts/test-db.cjs"
   },
   "dependencies": {
-    "better-sqlite3": "^12.4.1"
+    "better-sqlite3": "^12.4.1",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.4",

@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 
 export default function SettingsScreen({ onSaved }: { onSaved: () => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null);
-  const [form, setForm] = useState({ orgName: '', deskLabel: '', workStart: '08:00', workEnd: '20:00', badgePrefix: 'V' });
+  const [form, setForm] = useState({ orgName: '', deskLabel: '', workStart: '08:00', workEnd: '20:00', badgePrefix: 'V', badgeNote: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { push } = useToast();
@@ -20,6 +20,7 @@ export default function SettingsScreen({ onSaved }: { onSaved: () => void }) {
       workStart: data.settings.workStart,
       workEnd: data.settings.workEnd,
       badgePrefix: data.settings.badgePrefix,
+      badgeNote: data.settings.badgeNote,
     });
   }, []);
 
@@ -95,6 +96,9 @@ export default function SettingsScreen({ onSaved }: { onSaved: () => void }) {
           </Field>
           <Field label="بادئة الشارة">
             <input className="input num" value={form.badgePrefix} onChange={(e) => setForm({ ...form, badgePrefix: e.target.value })} />
+          </Field>
+          <Field label="ملاحظة أسفل الشارة المطبوعة" span>
+            <input className="input" value={form.badgeNote} onChange={(e) => setForm({ ...form, badgeNote: e.target.value })} />
           </Field>
         </div>
         <div style={{ marginTop: 14 }}>
@@ -179,6 +183,8 @@ export default function SettingsScreen({ onSaved }: { onSaved: () => void }) {
             <span className="pill ink num">{info.counts.bookings} حجز</span>
             <span className="pill ink num">{info.counts.rooms} قاعة</span>
             <span className="pill ink num">{info.counts.staff} موظف</span>
+            <span className="pill ink num">{info.counts.parcels} طرد في الأمانة</span>
+            <span className="pill ink num">{info.counts.prereg} تسجيل مسبق</span>
           </div>
         </Card>
       </div>

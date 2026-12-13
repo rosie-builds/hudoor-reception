@@ -1,25 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './components/Icon';
 import { call, bridgeAvailable } from './lib/api';
-import type { AppInfo } from './lib/types';
-import { clockNow, dateKey, longDate } from './lib/format';
+import type { AppInfo, Notification } from './lib/types';
+import { clockNow, dateKey, longDate, timeOf } from './lib/format';
 import Dashboard from './screens/Dashboard';
+import Board from './screens/Board';
 import Visitors from './screens/Visitors';
 import Appointments from './screens/Appointments';
 import Rooms from './screens/Rooms';
+import Parcels from './screens/Parcels';
 import StaffShifts from './screens/StaffShifts';
 import Reports from './screens/Reports';
 import SettingsScreen from './screens/Settings';
 
-type Route = 'dashboard' | 'visitors' | 'appointments' | 'rooms' | 'staff' | 'reports' | 'settings';
+type Route =
+  | 'dashboard' | 'board' | 'visitors' | 'appointments' | 'rooms'
+  | 'parcels' | 'staff' | 'reports' | 'settings';
 
 const NAV: { key: Route; label: string; icon: IconName; title: string; sub: string }[] = [
-  { key: 'dashboard', label: 'لوحة اليوم', icon: 'dashboard', title: 'لوحة اليوم', sub: 'نظرة سريعة على حركة الاستقبال دلوقتي' },
-  { key: 'visitors', label: 'الزوار', icon: 'visitors', title: 'الزوار', sub: 'تسجيل الدخول والخروج وشارات الزيارة' },
-  { key: 'appointments', label: 'المواعيد', icon: 'calendar', title: 'المواعيد', sub: 'مواعيد اليوم وتسجيل الحضور' },
-  { key: 'rooms', label: 'القاعات', icon: 'rooms', title: 'القاعات والغرف', sub: 'الحجوزات وحالة كل قاعة' },
-  { key: 'staff', label: 'الشيفتات', icon: 'shifts', title: 'الموظفين والشيفتات', sub: 'جدول الأسبوع والمناوبين الآن' },
-  { key: 'reports', label: 'التقارير', icon: 'report', title: 'تقرير اليوم', sub: 'أرقام الحركة والقاعات والمناوبين' },
+  { key: 'dashboard', label: 'لوحة اليوم', icon: 'dashboard', title: 'لوحة اليوم', sub: 'كل اللي بيحصل على الاستقبال دلوقتي' },
+  { key: 'board', label: 'الداخلين', icon: 'door', title: 'الداخلين الآن', sub: 'شاشة المبنى — مين جوه وفي أنهي قاعة' },
+  { key: 'visitors', label: 'الزوار', icon: 'visitors', title: 'الزوار والشارات', sub: 'تسجيل مسبق، وصول، شارة، وخروج' },
+  { key: 'appointments', label: 'المواعيد', icon: 'calendar', title: 'المواعيد', sub: 'يوم وأسبوع لكل مضيف أو قاعة' },
+  { key: 'rooms', label: 'القاعات', icon: 'rooms', title: 'القاعات والحجوزات', sub: 'السعة والإشغال ومنع التعارض' },
+  { key: 'parcels', label: 'الطرود', icon: 'parcel', title: 'الطرود والتوصيلات', sub: 'استلام وتسليم ومين استلم' },
+  { key: 'staff', label: 'الشيفتات', icon: 'shifts', title: 'الموظفين والشيفتات', sub: 'المناوبين، تسليم الشيفت، وسجل اليوم' },
+  { key: 'reports', label: 'التقارير', icon: 'report', title: 'التقارير', sub: 'حركة الزوار، المدة، ونسبة عدم الحضور' },
   { key: 'settings', label: 'الإعدادات', icon: 'settings', title: 'الإعدادات', sub: 'بيانات الجهة والنسخ الاحتياطي' },
 ];
 
@@ -27,6 +33,92 @@ function routeFromHash(): Route {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const found = NAV.find((n) => n.key === raw);
   return found ? found.key : 'dashboard';
+}
+
+function NotificationsBell() {
+  const [items, setItems] = useState<Notification[]>([]);
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setItems(await call<Notification[]>('notifications.list', { limit: 20 }));
+    } catch {
+      setItems([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), 30000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  const unread = items.filter((n) => !n.read_at).length;
+
+  const markRead = async (id: number) => {
+    await call('notifications.read', { id });
+    await load();
+  };
+  const markAll = async () => {
+    await call('notifications.readAll');
+    await load();
+  };
+
+  return (
+    <div className="bell-wrap" ref={wrap}>
+      <button
+        className={`btn bell-btn ${unread ? 'has-unread' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-label="إشعارات المضيفين"
+        data-testid="bell"
+      >
+        <Icon name="bell" size={18} />
+        {unread > 0 && <span className="bell-count num" data-testid="bell-count">{unread}</span>}
+      </button>
+      {open && (
+        <div className="bell-panel" data-testid="bell-panel">
+          <header>
+            <strong>إشعارات المضيفين</strong>
+            {unread > 0 && (
+              <button className="btn btn-quiet btn-sm" onClick={() => void markAll()}>
+                الكل مقروء
+              </button>
+            )}
+          </header>
+          {items.length === 0 ? (
+            <div className="bell-empty">مفيش إشعارات لسه</div>
+          ) : (
+            items.map((n) => (
+              <div className={`bell-item ${n.read_at ? 'read' : ''}`} key={n.id}>
+                <div className="bell-dot" />
+                <div className="bell-txt">
+                  <strong>{n.title}</strong>
+                  <span>{n.body}</span>
+                  <small className="num">
+                    {n.staff_name ? `${n.staff_name} · ` : ''}{timeOf(n.created_at)}
+                  </small>
+                </div>
+                {!n.read_at && (
+                  <button className="btn btn-quiet btn-sm" onClick={() => void markRead(n.id)} title="تم">
+                    <Icon name="check" size={15} />
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function App() {
@@ -102,14 +194,14 @@ export default function App() {
               data-testid={`nav-${n.key}`}
               title={n.label}
             >
-              <Icon name={n.icon} size={20} />
+              <Icon name={n.icon} size={19} />
               <span>{n.label}</span>
             </button>
           ))}
         </nav>
         <div className="rail-foot">
           <Icon name="badge" size={16} />
-          <span className="num">v{info?.version ?? '1.0.0'}</span>
+          <span className="num">v{info?.version ?? '2.0.0'}</span>
         </div>
       </aside>
 
@@ -122,6 +214,7 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-right">
+            <NotificationsBell />
             <div className="clock-card">
               <Icon name="clock" size={18} />
               <div>
@@ -138,13 +231,15 @@ export default function App() {
 
         <div className="content">
           {route === 'dashboard' && <Dashboard onNavigate={go} onChanged={loadInfo} />}
+          {route === 'board' && <Board onNavigate={go} />}
           {route === 'visitors' && <Visitors onChanged={loadInfo} />}
           {route === 'appointments' && <Appointments onChanged={loadInfo} />}
-          {route === 'rooms' && <Rooms />}
+          {route === 'rooms' && <Rooms onChanged={loadInfo} />}
+          {route === 'parcels' && <Parcels onChanged={loadInfo} />}
           {route === 'staff' && <StaffShifts />}
           {route === 'reports' && <Reports />}
           {route === 'settings' && <SettingsScreen onSaved={() => setNavTick((n) => n + 1)} />}
-          <div className="footer-note">حضور · نسخة {info?.version ?? '1.0.0'} · قاعدة بيانات محلية على الجهاز</div>
+          <div className="footer-note">حضور · نسخة {info?.version ?? '2.0.0'} · قاعدة بيانات محلية على الجهاز</div>
         </div>
       </main>
     </div>

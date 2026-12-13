@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import QRCode from 'qrcode';
 import { Icon, type IconName } from './Icon';
+import { printPage } from '../lib/api';
 
 /* ------------------------------- toasts ------------------------------- */
 
@@ -163,4 +166,89 @@ export function Empty({ icon, title, hint }: { icon: IconName; title: string; hi
 
 export function Loading({ label = 'بنجهّز الشاشة…' }: { label?: string }) {
   return <div className="skeleton">{label}</div>;
+}
+
+/* ------------------------------- QR code ------------------------------ */
+
+export function Qr({ text, size = 132 }: { text: string; size?: number }) {
+  const [svg, setSvg] = useState('');
+  useEffect(() => {
+    let alive = true;
+    QRCode.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
+      .then((out) => {
+        if (alive) setSvg(out);
+      })
+      .catch(() => setSvg(''));
+    return () => {
+      alive = false;
+    };
+  }, [text]);
+  return (
+    <div className="qr" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />
+  );
+}
+
+/* ----------------------------- print sheet ---------------------------- */
+
+/**
+ * Shows a paper preview of something printable (a visitor badge, a
+ * pre-registration card) and prints exactly that sheet: everything else in the
+ * window is hidden while `body.printing` is set.
+ */
+export function PrintDialog({
+  title,
+  sub,
+  onClose,
+  children,
+  testId,
+}: {
+  title: string;
+  sub?: string;
+  onClose: () => void;
+  children: ReactNode;
+  testId?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const doPrint = async () => {
+    setBusy(true);
+    document.body.classList.add('printing');
+    try {
+      await printPage();
+    } finally {
+      setTimeout(() => {
+        document.body.classList.remove('printing');
+        setBusy(false);
+      }, 1200);
+    }
+  };
+  return (
+    <>
+      <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} data-testid="modal-overlay">
+        <div className="modal print-modal" role="dialog" aria-modal="true" data-testid={testId}>
+          <header className="modal-head">
+            <div>
+              <h3>{title}</h3>
+              {sub && <div className="modal-sub">{sub}</div>}
+            </div>
+            <div className="spacer" style={{ marginInlineStart: 'auto' }}>
+              <button className="btn btn-quiet btn-sm" onClick={onClose} aria-label="إغلاق">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          </header>
+          <div className="modal-body print-preview">{children}</div>
+          <div className="modal-foot">
+            <button className="btn btn-primary" onClick={() => void doPrint()} disabled={busy} data-testid="print-now">
+              <Icon name="print" size={16} />
+              {busy ? 'بيطبع…' : 'طباعة'}
+            </button>
+            <button className="btn" onClick={onClose}>
+              إغلاق
+            </button>
+          </div>
+        </div>
+      </div>
+      {createPortal(<div className="print-area">{children}</div>, document.body)}
+    </>
+  );
 }
